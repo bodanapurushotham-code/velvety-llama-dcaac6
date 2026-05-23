@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Users — can only read/write their own profile ──────────────────────────
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // Allow reading other users for leaderboard (name, weeklyMsgs, plan only)
+      allow read: if request.auth != null;
+    }
+
+    // ── Awards — signed-in users can read; write allowed for auto-award logic ──
+    match /awards/{weekKey} {
+      allow read:  if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // ── Gifts — sender and recipient can read; any signed-in user can create ──
+    match /gifts/{giftId} {
+      allow read: if request.auth != null &&
+                  (resource.data.fromUid == request.auth.uid ||
+                   resource.data.toUid   == request.auth.uid);
+      allow create: if request.auth != null;
+    }
+
+    // ── Shared chats — public read (links work without sign-in); owner can write
+    match /shared_chats/{shareId} {
+      allow read:   if true;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null &&
+                            resource.data.ownerUid == request.auth.uid;
+    }
+
+  }
+}

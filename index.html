@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HARIESHWAR AI | TITANIUM</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f0f13">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="icon" type="image/png" href="icon.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet" />
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Firebase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
+            from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, increment,
+                 collection, query, orderBy, limit, getDocs, serverTimestamp, where }
+            from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBMB0cu_7AXD1l6ROIm2OW9yySwcCFak0c",
+            authDomain: "harieshwarr-ai.firebaseapp.com",
+            projectId: "harieshwarr-ai",
+            storageBucket: "harieshwarr-ai.firebasestorage.app",
+            messagingSenderId: "4862094760",
+            appId: "1:4862094760:web:c45ab080f0dfd2c87d419d",
+            measurementId: "G-HPBV51NYB9"
+        };
+
+        const app  = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db   = getFirestore(app);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
+        // Expose everything to global scope
+        window._fbAuth     = auth;
+        window._fbDb       = db;
+        window._fbProvider = provider;
+        window._fbSignIn   = () => signInWithPopup(auth, provider);
+        window._fbSignOut  = () => signOut(auth);
+
+        // Firestore helpers exposed globally
+        window._fsDoc       = (path) => doc(db, ...path.split('/'));
+        window._fsGetDoc    = getDoc;
+        window._fsSetDoc    = setDoc;
+        window._fsUpdateDoc = updateDoc;
+        window._fsIncrement = increment;
+        window._fsCollection= collection;
+        window._fsQuery     = query;
+        window._fsOrderBy   = orderBy;
+        window._fsLimit     = limit;
+        window._fsGetDocs   = getDocs;
+        window._fsTimestamp = serverTimestamp;
+        window._fsWhere     = where;
+
+        // Watch auth state
+        onAuthStateChanged(auth, async (user) => {
+            if (user) {
+                window._currentUser = user;
+                document.getElementById('authScreen')?.classList.remove('active');
+                document.getElementById('userAvatar').src = user.photoURL || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.displayName||'User') + '&background=00cec9&color=fff&size=64';
+                document.getElementById('userDisplayName').textContent = user.displayName || 'User';
+                document.getElementById('userEmail').textContent = user.email || '';
+                document.getElementById('userMenuBtn').style.display = 'flex';
+                document.querySelector('.app-container').style.visibility = 'visible';
+                // Update welcome
+                const wEl = document.querySelector('#chat .bot h3');
+                if (wEl) wEl.innerHTML = `<i class="fas fa-robot"></i> Welcome back, ${user.displayName?.split(' ')[0] || 'User'}. TITANIUM CORE LOADED.`;
+                // Sync plan from Firestore (checks for gifted plans too)
+                if (window.syncUserPlanFromFirestore) await window.syncUserPlanFromFirestore(user);
+                if (window.updatePlanUI) window.updatePlanUI();
+                // Register/update user in Firestore
+                if (window.registerUserInFirestore) window.registerUserInFirestore(user);
+                // Show leaderboard welcome
+                if (window.showLeaderboardWelcome) window.showLeaderboardWelcome(user);
+            } else {
+                window._currentUser = null;
+                document.getElementById('authScreen')?.classList.add('active');
+                document.getElementById('userMenuBtn').style.display = 'none';
+                document.querySelector('.app-container').style.visibility = 'hidden';
+            }
+        });
+    </script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-mode">
+
+    <canvas id="neuralCanvas"></canvas>
+
+    <!-- ═══════════════ GOOGLE AUTH SCREEN ═══════════════ -->
+    <div id="authScreen" class="auth-screen active">
+        <div class="auth-particles"></div>
+        <div class="auth-box">
+
+            <!-- Logo -->
+            <div class="auth-logo">
+                <div class="auth-logo-icon"><i class="fas fa-microchip"></i></div>
+                <div class="auth-logo-text">
+                    <div class="auth-brand">HARIESHWAR AI</div>
+                    <div class="auth-version">TITANIUM</div>
+                </div>
+            </div>
+
+            <!-- Free badge -->
+            <div class="auth-free-badge">
+                <i class="fas fa-unlock"></i> 100% FREE — Sign in to unlock everything
+            </div>
+
+            <!-- Feature pills -->
+            <div class="auth-features">
+                <div class="auth-feat"><i class="fas fa-comments"></i> AI Chat</div>
+                <div class="auth-feat"><i class="fas fa-image"></i> Image Gen</div>
+                <div class="auth-feat"><i class="fas fa-rocket"></i> App Forge</div>
+                <div class="auth-feat"><i class="fas fa-file-export"></i> File Forge</div>
+                <div class="auth-feat"><i class="fas fa-tv"></i> Presentations</div>
+                <div class="auth-feat"><i class="fas fa-microphone"></i> Voice Mode</div>
+            </div>
+
+            <div class="auth-divider"><span>One click to get started</span></div>
+
+            <!-- Google button -->
+            <button class="auth-google-btn" id="authGoogleBtn" onclick="firebaseSignIn()">
+                <svg width="20" height="20" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                </svg>
+                <span>Sign in with Google — It's Free</span>
+            </button>
+
+            <div class="auth-footer">
+                No credit card · No subscription · Just sign in and go<br>
+                <span style="color:#00cec9;margin-top:4px;display:block">Built by Harieshwar Bodanapu</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- User menu button (shown when signed in) -->
+    <div class="user-menu-wrap" id="userMenuBtn" style="display:none">
+        <button class="user-avatar-btn" onclick="toggleUserMenu()">
+            <img id="userAvatar" src="" alt="User" class="user-avatar-img">
+        </button>
+        <div class="user-dropdown" id="userDropdown">
+            <div class="user-drop-info">
+                <img id="userAvatar2" src="" alt="" class="user-drop-avatar">
+                <div>
+                    <div class="user-drop-name" id="userDisplayName">User</div>
+                    <div class="user-drop-email" id="userEmail"></div>
+                </div>
+            </div>
+            <div class="user-drop-divider"></div>
+            <button class="user-drop-item" onclick="openPlansModal();toggleUserMenu()">
+                <i class="fas fa-crown"></i> Manage Plan
+            </button>
+            <button class="user-drop-item" onclick="openProfileModal();toggleUserMenu()">
+                <i class="fas fa-user-circle"></i> My Profile
+            </button>
+            <button class="user-drop-item" onclick="openLeaderboard();toggleUserMenu()">
+                <i class="fas fa-trophy"></i> Weekly Leaderboard
+            </button>
+            <button class="user-drop-item" onclick="openGiftModal();toggleUserMenu()">
+                <i class="fas fa-gift"></i> Gift a Plan
+            </button>
+            <button class="user-drop-item" onclick="shareCurrentChat();toggleUserMenu()">
+                <i class="fas fa-share-alt"></i> Share Chat
+            </button>
+            <button class="user-drop-item" onclick="openAdminPanel();toggleUserMenu()">
+                <i class="fas fa-shield-alt"></i> Admin Panel
+            </button>
+            <div class="user-drop-divider"></div>
+            <button class="user-drop-item user-drop-signout" onclick="firebaseSignOut()">
+                <i class="fas fa-sign-out-alt"></i> Sign Out
+            </button>
+        </div>
+    </div>
+
+    <div class="history-drawer">
+        <div class="hist-header">
+            <span><i class="fas fa-archive"></i> NEURAL ARCHIVES</span>
+            <button class="icon-btn" onclick="toggleHistory()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="hist-list">
+            </div>
+    </div>
+
+    <div class="app-container" style="visibility:hidden">
+        
+        <header>
+            <div class="logo-area">
+                <i class="fas fa-microchip"></i> HARIESHWAR <span class="version-tag">TITANIUM</span>
+                <button class="plan-badge" id="planBadge" onclick="openPlansModal()" title="View / Upgrade Plan">
+                    <i class="fas fa-bolt"></i> <span id="planBadgeLabel">FREE</span>
+                </button>
+                <span class="rate-badge rate-badge-ok" id="rateBadge" onclick="openPlansModal()" title="Requests remaining">10/10 left</span>
+            </div>
+            
+            <div class="header-controls">
+                <button class="icon-btn" onclick="toggleHistory()" title="View Session History">
+                    <i class="fas fa-history"></i>
+                </button>
+                <button class="icon-btn" onclick="downloadChatLogPDF()" title="Download Chat as PDF">
+                    <i class="fas fa-file-pdf"></i>
+                </button>
+                <button class="icon-btn" onclick="startNewChat()" title="Initialize New Session">
+                    <i class="fas fa-plus-circle"></i>
+                </button>
+
+                <div class="extra-controls">
+                    <select id="aiMode" title="Processing Mode">
+                        <option value="God Mode">⚡ God Mode</option>
+                        <option value="Developer">💻 Developer</option>
+                        <option value="Creative">🎨 Creative</option>
+                    </select>
+                    
+                    <select id="customPersona" title="AI Personality">
+                        <option value="Default">🤖 Default AI</option>
+                        <option value="Jarvis">🤵 Jarvis (Assistant)</option>
+                        <option value="Cyberpunk Hacker">🕶️ Netrunner</option>
+                        <option value="Strict Code Reviewer">🧐 Code Reviewer</option>
+                    </select>
+                    
+                    <button class="icon-btn" onclick="toggleTheme()" title="Switch Light/Dark">
+                        <i class="fas fa-adjust"></i>
+                    </button>
+                    
+                    <button class="icon-btn logout" onclick="clearChat()" title="Wipe Current Memory">
+                        <i class="fas fa-trash"></i>
+                    </button>
+
+                    <button class="icon-btn admin-btn" onclick="openAdminPanel()" title="Admin Panel">
+                        <i class="fas fa-shield-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div id="chat" class="chat-area">
+            <div class="bot">
+                <h3><i class="fas fa-robot"></i> TITANIUM CORE LOADED.</h3>
+                <p>Welcome back, Harieshwar. System status: <strong>Optimal</strong>. I can generate images, write code, and create files on demand. How shall we proceed?</p>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <div class="toolbar">
+                <label for="fileInput" class="tool-btn" id="fileLabel" title="Upload Document or Image">
+                    <i class="fas fa-folder-open"></i>
+                </label>
+                <input type="file" id="fileInput" class="hidden" accept=".pdf,.txt,.js,.py,.html,.css,image/*">
+                
+                <label for="cameraInput" class="tool-btn" title="Visual Capture">
+                    <i class="fas fa-camera"></i>
+                </label>
+                <input type="file" id="cameraInput" class="hidden" accept="image/*" capture="environment">
+                
+                <button class="tool-btn voice-btn" onclick="enterVoiceModeGated()" title="Voice Activation">
+                    <i class="fas fa-microphone"></i>
+                </button>
+
+                <button class="tool-btn img-gen-trigger" onclick="openImageGenModal()" title="Image Synthesizer">
+                    <i class="fas fa-image"></i>
+                </button>
+
+                <button class="tool-btn" onclick="openFileGenGated()" title="AI File Forge — Docs, Sheets, Presentations">
+                    <i class="fas fa-file-export"></i>
+                </button>
+
+                <button class="tool-btn af-launch-btn" onclick="openAppForge()" title="App Forge — Build full apps with AI">
+                    <i class="fas fa-rocket"></i>
+                </button>
+
+                <!-- New feature buttons -->
+                <button class="tool-btn mem-btn" id="memBtn" onclick="openMemoryModal()" title="AI Memory — personal facts">
+                    <i class="fas fa-brain"></i>
+                </button>
+                <button class="tool-btn search-btn" id="searchBtn" onclick="toggleWebSearch()" title="Web Search Mode">
+                    <i class="fas fa-globe"></i>
+                </button>
+                <button class="tool-btn" id="thinkBtn" onclick="toggleExtendedThinking()" title="Extended Thinking — see AI reasoning process">
+                    <i class="fas fa-lightbulb"></i>
+                </button>
+                <button class="tool-btn" onclick="openPersonasModal()" title="Personas Marketplace">
+                    <i class="fas fa-theater-masks"></i>
+                </button>
+                <button class="tool-btn" onclick="openCompareModal()" title="Compare two AI models">
+                    <i class="fas fa-balance-scale"></i>
+                </button>
+                <button class="tool-btn" onclick="openRemindModal('')" title="Set a reminder">
+                    <i class="fas fa-bell"></i>
+                </button>
+                <button class="tool-btn" onclick="openPromptsModal()" title="Prompt Library">
+                    <i class="fas fa-book-open"></i>
+                </button>
+                <button class="tool-btn" onclick="openChallengeModal()" title="Weekly AI Challenge">
+                    <i class="fas fa-trophy"></i>
+                </button>
+            </div>
+            
+            <textarea id="userInput" placeholder="Command the system... (e.g., 'Generate image of a robot')" rows="1"></textarea>
+            
+            <button id="sendBtn" class="send-btn">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <div id="codeDrawer" class="code-drawer">
+        <div class="drawer-header">
+            <div class="drawer-title">
+                <i class="fas fa-code"></i> TITANIUM IDE
+            </div>
+            <div class="drawer-controls">
+                <button onclick="runCode()" class="drawer-btn run-btn">
+                    <i class="fas fa-play"></i> RUN
+                </button>
+                <button onclick="copyDrawerCode()" class="drawer-btn"><i class="fas fa-copy"></i> Copy</button>
+                <button onclick="closeDrawer()" class="drawer-btn close-btn"><i class="fas fa-times"></i> Close</button>
+            </div>
+        </div>
+        <div class="drawer-body">
+            <div id="canvasContainer" style="display:none; width:100%; height:350px; background:white; margin-bottom:15px; border-radius:8px; overflow:hidden; border:2px solid #333;">
+                <iframe id="livePreview" style="width:100%; height:100%; border:none;"></iframe>
+            </div>
+            <pre><code id="drawerCode" class="language-javascript"></code></pre>
+        </div>
+    </div>
+
+    <div id="voiceOverlay" class="voice-overlay">
+        <div class="voice-visual" id="voiceVisual"></div>
+        <div class="transcript" id="voiceTranscript">Awaiting Input...</div>
+        <p style="font-size:0.8rem; margin-top:10px; opacity:0.6;">Say "Stop" to exit voice mode</p>
+        <button class="close-voice-btn" onclick="exitVoiceMode()">DEACTIVATE VOICE</button>
+    </div>
+
+    <div id="imageModal" class="modal">
+        <span class="close" onclick="closeImageModal()">&times;</span>
+        <img class="modal-content" id="img01">
+    </div>
+
+    <!-- IMAGE SYNTHESIZER MODAL -->
+    <div id="imageGenModal" class="img-gen-modal">
+        <div class="img-gen-content">
+            <div class="img-gen-header">
+                <span><i class="fas fa-image"></i> IMAGE SYNTHESIZER</span>
+                <button class="icon-btn" onclick="closeImageGenModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="img-gen-body">
+                <label>VISUAL PROMPT</label>
+                <textarea id="imgGenPrompt" placeholder="Describe your vision... e.g. 'A lone robot walking through a neon-lit rainy city'" rows="4"></textarea>
+                <label>STYLE PRESET</label>
+                <select id="imgGenStyle">
+                    <option value="">🎯 No preset — raw prompt</option>
+                    <option value="photorealistic, hyperdetailed, 8k ultra HD">📷 Photorealistic</option>
+                    <option value="anime style, vibrant colors, cel shading">🎌 Anime</option>
+                    <option value="cyberpunk aesthetic, neon glow, dark city">🌆 Cyberpunk</option>
+                    <option value="oil painting, impressionist brushwork">🎨 Oil Painting</option>
+                    <option value="pencil sketch, clean line art, black and white">✏️ Pencil Sketch</option>
+                    <option value="cinematic, movie still, dramatic lighting, 35mm film">🎬 Cinematic</option>
+                    <option value="pixel art, retro 16-bit style">👾 Pixel Art</option>
+                    <option value="watercolor, soft textures, pastel tones">🌊 Watercolor</option>
+                </select>
+                <button class="generate-img-btn" id="imgGenBtn" onclick="triggerImageGen()">
+                    <i class="fas fa-bolt"></i> SYNTHESIZE IMAGE
+                </button>
+                <p class="img-gen-hint">Powered by FLUX.1 via Together AI</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         AI FILE FORGE — Redesigned Tabbed Modal
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="fileGenModal" class="fg-backdrop">
+        <div class="fg-panel">
+
+            <!-- Header -->
+            <div class="fg-header">
+                <div class="fg-header-left">
+                    <div class="fg-header-icon"><i class="fas fa-file-export"></i></div>
+                    <div>
+                        <div class="fg-title">AI FILE FORGE</div>
+                        <div class="fg-subtitle">Describe a topic — AI writes &amp; downloads the file</div>
+                    </div>
+                </div>
+                <button class="fg-close-btn" onclick="closeFileGenModal()"><i class="fas fa-times"></i></button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="fg-tabs">
+                <button class="fg-tab active" id="tab-docs" onclick="switchFGTab('docs')">
+                    <i class="fas fa-file-alt"></i> Documents
+                </button>
+                <button class="fg-tab" id="tab-ppt" onclick="switchFGTab('ppt')">
+                    <i class="fas fa-tv"></i> Presentation
+                </button>
+            </div>
+
+            <!-- ── DOCUMENTS TAB ── -->
+            <div id="fg-docs-panel" class="fg-body">
+
+                <div class="fg-field">
+                    <div class="fg-label"><i class="fas fa-lightbulb"></i> Topic / Instructions</div>
+                    <textarea id="fileGenTopic" class="fg-textarea" placeholder="e.g. 'Write a business report on AI in healthcare' or 'Monthly student budget spreadsheet'" rows="3"></textarea>
+                </div>
+
+                <div class="fg-field">
+                    <div class="fg-label"><i class="fas fa-shapes"></i> Output Format</div>
+                    <div class="fg-format-grid">
+                        <button class="fg-fmt-card active" data-fmt="txt" onclick="selectFormat(this,'txt')">
+                            <div class="fg-fmt-icon" style="color:#74b9ff"><i class="fas fa-file-alt"></i></div>
+                            <span>Plain Text</span><small>.txt</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="md" onclick="selectFormat(this,'md')">
+                            <div class="fg-fmt-icon" style="color:#a29bfe"><i class="fab fa-markdown"></i></div>
+                            <span>Markdown</span><small>.md</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="pdf" onclick="selectFormat(this,'pdf')">
+                            <div class="fg-fmt-icon" style="color:#ff7675"><i class="fas fa-file-pdf"></i></div>
+                            <span>PDF</span><small>.pdf</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="doc" onclick="selectFormat(this,'doc')">
+                            <div class="fg-fmt-icon" style="color:#74b9ff"><i class="fas fa-file-word"></i></div>
+                            <span>Word</span><small>.doc</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="xlsx" onclick="selectFormat(this,'xlsx')">
+                            <div class="fg-fmt-icon" style="color:#55efc4"><i class="fas fa-file-excel"></i></div>
+                            <span>Excel</span><small>.xlsx</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="csv" onclick="selectFormat(this,'csv')">
+                            <div class="fg-fmt-icon" style="color:#ffeaa7"><i class="fas fa-table"></i></div>
+                            <span>CSV</span><small>.csv</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="json" onclick="selectFormat(this,'json')">
+                            <div class="fg-fmt-icon" style="color:#fd79a8"><i class="fas fa-code"></i></div>
+                            <span>JSON</span><small>.json</small>
+                        </button>
+                        <button class="fg-fmt-card" data-fmt="html" onclick="selectFormat(this,'html')">
+                            <div class="fg-fmt-icon" style="color:#fab1a0"><i class="fab fa-html5"></i></div>
+                            <span>HTML</span><small>.html</small>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="fg-field fg-row-2">
+                    <div>
+                        <div class="fg-label"><i class="fas fa-tag"></i> Filename</div>
+                        <input type="text" id="fileGenName" class="fg-input" placeholder="my_document">
+                    </div>
+                </div>
+
+                <button class="fg-gen-btn" id="fileGenBtn" onclick="generateAndDownloadFile()">
+                    <i class="fas fa-bolt"></i> GENERATE &amp; DOWNLOAD
+                </button>
+                <p class="fg-hint">AI writes comprehensive content from your topic, then downloads instantly.</p>
+            </div>
+
+            <!-- ── PRESENTATION TAB ── -->
+            <div id="fg-ppt-panel" class="fg-body" style="display:none">
+
+                <div class="fg-field">
+                    <div class="fg-label"><i class="fas fa-lightbulb"></i> Presentation Topic</div>
+                    <textarea id="pptTopic" class="fg-textarea" placeholder="e.g. 'The Future of Artificial Intelligence' or 'Climate Change & Renewable Energy Solutions'" rows="3"></textarea>
+                </div>
+
+                <div class="fg-two-col">
+                    <div class="fg-field">
+                        <div class="fg-label"><i class="fas fa-layer-group"></i> Slides: <span id="slideCountDisplay" class="fg-val-badge">8</span></div>
+                        <div class="fg-slider-wrap">
+                            <input type="range" id="pptSlideCount" class="fg-slider" min="3" max="20" value="8"
+                                oninput="document.getElementById('slideCountDisplay').textContent=this.value">
+                            <div class="fg-slider-labels"><span>3</span><span>20</span></div>
+                        </div>
+                    </div>
+                    <div class="fg-field">
+                        <div class="fg-label"><i class="fas fa-magic"></i> Animations</div>
+                        <div class="fg-toggle-wrap">
+                            <button class="fg-toggle on" id="pptAnimToggle" onclick="this.classList.toggle('on'); this.classList.toggle('off'); this.textContent = this.classList.contains('on') ? '✦ ENABLED' : '✕ OFF'">✦ ENABLED</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fg-field">
+                    <div class="fg-label"><i class="fas fa-palette"></i> Slide Theme</div>
+                    <div class="fg-theme-grid">
+                        <button class="fg-theme-card active" data-theme="titanium" onclick="selectPPTTheme(this,'titanium')">
+                            <div class="fg-theme-preview" style="background:linear-gradient(135deg,#0f0f13,#1a2a3a)">
+                                <span style="color:#00cec9">T</span>
+                            </div>
+                            <span>Titanium</span>
+                        </button>
+                        <button class="fg-theme-card" data-theme="corporate" onclick="selectPPTTheme(this,'corporate')">
+                            <div class="fg-theme-preview" style="background:linear-gradient(135deg,#1a237e,#283593)">
+                                <span style="color:#fff">C</span>
+                            </div>
+                            <span>Corporate</span>
+                        </button>
+                        <button class="fg-theme-card" data-theme="ember" onclick="selectPPTTheme(this,'ember')">
+                            <div class="fg-theme-preview" style="background:linear-gradient(135deg,#1a0800,#3e1000)">
+                                <span style="color:#ff6b35">E</span>
+                            </div>
+                            <span>Ember</span>
+                        </button>
+                        <button class="fg-theme-card" data-theme="neon" onclick="selectPPTTheme(this,'neon')">
+                            <div class="fg-theme-preview" style="background:linear-gradient(135deg,#0a0014,#160028)">
+                                <span style="color:#e040fb">N</span>
+                            </div>
+                            <span>Neon</span>
+                        </button>
+                        <button class="fg-theme-card" data-theme="nature" onclick="selectPPTTheme(this,'nature')">
+                            <div class="fg-theme-preview" style="background:linear-gradient(135deg,#0a1f0a,#1b3a1b)">
+                                <span style="color:#69f0ae">G</span>
+                            </div>
+                            <span>Nature</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="fg-field">
+                    <div class="fg-label"><i class="fas fa-tag"></i> Filename</div>
+                    <input type="text" id="pptFilename" class="fg-input" placeholder="my_presentation">
+                </div>
+
+                <button class="fg-gen-btn ppt-gen-btn" id="pptGenBtn" onclick="generatePPT()">
+                    <i class="fas fa-tv"></i> BUILD PRESENTATION
+                </button>
+                <p class="fg-hint">AI designs all slide content — downloads a real <strong>.pptx</strong> file you can open in PowerPoint.</p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════
+         APP FORGE — AI-Powered Full-Screen App Builder
+    ════════════════════════════════════════════════════ -->
+    <div id="appForge" class="af-overlay">
+
+        <!-- Top bar -->
+        <div class="af-topbar">
+            <div class="af-topbar-left">
+                <div class="af-topbar-logo">
+                    <i class="fas fa-rocket"></i>
+                    <span>APP FORGE</span>
+                </div>
+                <span id="af-fw-badge" class="af-badge">HTML / CSS / JS</span>
+                <span class="af-badge af-live-badge" id="af-live-badge"><i class="fas fa-circle"></i> LIVE</span>
+            </div>
+            <div class="af-topbar-right">
+                <button id="af-open-btn" class="af-top-btn" onclick="afOpenInNewTab()" disabled title="Open in new tab">
+                    <i class="fas fa-external-link-alt"></i> Open
+                </button>
+                <button id="af-dl-btn" class="af-top-btn af-top-btn-accent" onclick="downloadAppZip()" disabled title="Download ZIP">
+                    <i class="fas fa-file-archive"></i> ZIP
+                </button>
+                <button class="af-top-btn af-top-btn-close" onclick="closeAppForge()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Body -->
+        <div class="af-body">
+
+            <!-- ── LEFT SIDEBAR ── -->
+            <div class="af-sidebar">
+                <div class="af-sidebar-scroll">
+
+                    <div class="af-section">
+                        <div class="af-label"><i class="fas fa-pencil-alt"></i> DESCRIBE YOUR APP</div>
+                        <textarea id="af-desc" class="af-textarea" rows="4"
+                            placeholder="e.g. A task manager with priorities, tags, dark mode, and drag-to-reorder. Make it visually stunning."></textarea>
+                    </div>
+
+                    <!-- AI auto-select card -->
+                    <div class="af-section">
+                        <div class="af-autoselect-card">
+                            <div class="af-autoselect-glow"></div>
+                            <div class="af-autoselect-icon"><i class="fas fa-brain"></i></div>
+                            <div class="af-autoselect-text">
+                                <div class="af-autoselect-title">AI PICKS THE BEST LANGUAGE</div>
+                                <div class="af-autoselect-sub">Chooses intelligently from 500+ languages &amp; frameworks based on your topic</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="af-section">
+                        <div class="af-label"><i class="fas fa-keyboard"></i> LANGUAGE HINT <span class="af-optional">— optional override</span></div>
+                        <input id="af-lang-hint" class="af-hint-input"
+                               placeholder="e.g. prefer Python · use React · build in Rust · make it Flutter">
+                    </div>
+
+                    <!-- Shows after build -->
+                    <div id="af-chosen-wrap" class="af-section" style="display:none">
+                        <div class="af-label"><i class="fas fa-check-circle" style="color:#00b894"></i> AI SELECTED</div>
+                        <div id="af-chosen-card" class="af-chosen-card"></div>
+                    </div>
+
+                    <button class="af-build-btn" id="af-build-btn" onclick="buildApp()">
+                        <i class="fas fa-hammer"></i> BUILD APP
+                    </button>
+
+                    <div id="af-log" class="af-log"></div>
+
+                </div>
+
+                <!-- Refine input pinned at bottom -->
+                <div class="af-refine-row" id="af-refine-row" style="display:none">
+                    <div class="af-refine-label"><i class="fas fa-magic"></i> REFINE</div>
+                    <input id="af-refine-input" class="af-refine-input"
+                        placeholder="Add dark mode, fix the nav, add charts..."
+                        onkeydown="if(event.key==='Enter'&&!event.shiftKey)refineApp()">
+                    <button class="af-refine-send" id="af-refine-send" onclick="refineApp()">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ── MAIN CANVAS ── -->
+            <div class="af-canvas">
+
+                <!-- Canvas tab bar -->
+                <div class="af-canvas-tabs" id="af-canvas-tabs">
+                    <button class="af-canvas-tab active" id="af-tab-preview" onclick="afSwitchView('preview')">
+                        <i class="fas fa-eye"></i> PREVIEW
+                    </button>
+                    <button class="af-canvas-tab" id="af-tab-code" onclick="afSwitchView('code')">
+                        <i class="fas fa-code"></i> CODE
+                    </button>
+                    <div class="af-tab-divider" id="af-tab-divider" style="display:none"></div>
+                    <div id="af-file-tabs" style="display:contents"></div>
+                </div>
+
+                <!-- Preview pane -->
+                <div id="af-preview-pane" class="af-preview-pane">
+                    <div class="af-empty-state" id="af-empty-state">
+                        <div class="af-empty-glow"></div>
+                        <div class="af-empty-icon"><i class="fas fa-rocket"></i></div>
+                        <div class="af-empty-title">APP FORGE</div>
+                        <div class="af-empty-sub">Describe what you want to build,<br>choose a language, and hit <strong>BUILD APP</strong>.</div>
+                        <div class="af-empty-chips">
+                            <span onclick="afQuickPrompt('A to-do app with priority tags and dark mode')">📝 To-Do App</span>
+                            <span onclick="afQuickPrompt('A budget tracker with charts and categories')">💰 Budget Tracker</span>
+                            <span onclick="afQuickPrompt('A pomodoro timer with custom sessions and stats')">⏱ Pomodoro Timer</span>
+                            <span onclick="afQuickPrompt('A password generator with strength checker')">🔐 Password Gen</span>
+                            <span onclick="afQuickPrompt('A markdown editor with live preview split pane')">📄 Markdown Editor</span>
+                            <span onclick="afQuickPrompt('A weather dashboard with animated cards')">🌤 Weather UI</span>
+                        </div>
+                    </div>
+                    <iframe id="af-iframe" class="af-iframe"
+                        sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+                        style="display:none"></iframe>
+                    <div class="af-no-preview" id="af-no-preview" style="display:none">
+                        <i class="fas fa-terminal"></i>
+                        <p>Live preview unavailable for this framework.</p>
+                        <small>Switch to CODE view, then download the ZIP to run locally.</small>
+                    </div>
+                </div>
+
+                <!-- Code pane -->
+                <div id="af-code-pane" class="af-code-pane" style="display:none">
+                    <pre id="af-code-pre"><code id="af-code-view"></code></pre>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════
+         PLANS & PRICING MODAL
+    ════════════════════════════════════════════ -->
+    <div id="plansModal" class="plans-backdrop">
+        <div class="plans-panel">
+
+            <!-- Header -->
+            <div class="plans-header">
+                <div class="plans-header-left">
+                    <div class="plans-header-icon"><i class="fas fa-crown"></i></div>
+                    <div>
+                        <div class="plans-title">PLANS &amp; BILLING</div>
+                        <div class="plans-subtitle" id="plansLocationLine">
+                            <i class="fas fa-circle-notch fa-spin" style="font-size:0.7rem"></i> Detecting your location…
+                        </div>
+                    </div>
+                </div>
+                <button class="plans-close" onclick="closePlansModal()"><i class="fas fa-times"></i></button>
+            </div>
+
+            <!-- Signed-in user + current plan bar -->
+            <div class="plans-user-bar" id="plansUserBar">
+                <img id="plansUserAvatar" src="" alt="" class="plans-user-avatar">
+                <div class="plans-user-info">
+                    <div class="plans-user-name" id="plansUserName">—</div>
+                    <div class="plans-user-email" id="plansUserEmail">—</div>
+                </div>
+                <div class="plans-user-plan-pill" id="plansUserPill">
+                    <i class="fas fa-check-circle"></i> <span id="plansCurrentLabel">Free</span>
+                </div>
+            </div>
+
+            <!-- Cards -->
+            <div class="plans-cards">
+
+                <!-- FREE -->
+                <div class="plans-card plans-card-free" id="planCardFree">
+                    <div class="plans-card-top">
+                        <div class="plans-card-name">FREE <span class="plans-signedin-tag"><i class="fas fa-check"></i> YOUR PLAN</span></div>
+                        <div class="plans-card-price-wrap">
+                            <div class="plans-price-main">
+                                <span class="plans-price-sym" id="freeSym"></span><span class="plans-price-num" id="freePrice" style="font-size:2rem">FREE</span>
+                            </div>
+                            <div class="plans-price-per">forever</div>
+                        </div>
+                        <div class="plans-card-tagline">Sign in with Google — get everything below, no card needed.</div>
+                        <div class="plans-rate-chip"><i class="fas fa-clock"></i> 10 requests per 3 hours</div>
+                    </div>
+                    <ul class="plans-features">
+                        <li><i class="fas fa-check"></i> Basic AI chat</li>
+                        <li><i class="fas fa-check"></i> Standard image generation</li>
+                        <li><i class="fas fa-check"></i> Text &amp; Markdown file export only</li>
+                        <li><i class="fas fa-check"></i> App Forge — 2 builds/day</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> PDF, Word, Excel export</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Presentation builder</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Voice mode</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Priority AI responses</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> HD image generation</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Unlimited App Forge builds</li>
+                    </ul>
+                    <button class="plans-cta plans-cta-current" id="plansBtnFree" disabled>
+                        <i class="fas fa-check-circle"></i> Active — Signed In
+                    </button>
+                </div>
+
+                <!-- BASIC -->
+                <div class="plans-card plans-card-basic" id="planCardBasic">
+                    <div class="plans-card-top">
+                        <div class="plans-card-name">BASIC <span class="plans-popular-tag">POPULAR</span></div>
+                        <div class="plans-card-price-wrap">
+                            <div class="plans-price-main">
+                                <span class="plans-price-sym" id="basicSym">$</span><span class="plans-price-num" id="basicPrice">20</span>
+                            </div>
+                            <div class="plans-price-per">/ month</div>
+                        </div>
+                        <div class="plans-price-usd" id="basicUSD">≈ $20 USD</div>
+                        <div class="plans-card-tagline">More power, more formats, more builds</div>
+                        <div class="plans-rate-chip plans-rate-chip-basic"><i class="fas fa-bolt"></i> 60 requests per hour</div>
+                    </div>
+                    <ul class="plans-features">
+                        <li><i class="fas fa-check"></i> Everything in Free</li>
+                        <li><i class="fas fa-check"></i> PDF, Word, Excel, CSV export</li>
+                        <li><i class="fas fa-check"></i> Presentation builder (PPT)</li>
+                        <li><i class="fas fa-check"></i> Voice mode</li>
+                        <li><i class="fas fa-check"></i> App Forge — 20 builds/day</li>
+                        <li><i class="fas fa-check"></i> HD image generation</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Priority AI responses</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Unlimited App Forge builds</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> 4K image generation</li>
+                        <li class="plans-feat-dim"><i class="fas fa-times"></i> Early feature access</li>
+                    </ul>
+                    <button class="plans-cta plans-cta-basic" id="plansBtnBasic" onclick="selectPlan('basic')">
+                        <i class="fas fa-bolt"></i> Upgrade to Basic
+                    </button>
+                </div>
+
+                <!-- UNLIMITED -->
+                <div class="plans-card plans-card-unlimited" id="planCardUnlimited">
+                    <div class="plans-glow-ring"></div>
+                    <div class="plans-card-top">
+                        <div class="plans-card-name">UNLIMITED <span class="plans-elite-tag">⚡ ELITE</span></div>
+                        <div class="plans-card-price-wrap">
+                            <div class="plans-price-main">
+                                <span class="plans-price-sym" id="unlimSym">$</span><span class="plans-price-num" id="unlimPrice">50</span>
+                            </div>
+                            <div class="plans-price-per">/ month</div>
+                        </div>
+                        <div class="plans-price-usd" id="unlimUSD">≈ $50 USD</div>
+                        <div class="plans-card-tagline">No limits. Full power. Always first.</div>
+                        <div class="plans-rate-chip plans-rate-chip-unlimited"><i class="fas fa-infinity"></i> Unlimited requests forever</div>
+                    </div>
+                    <ul class="plans-features">
+                        <li><i class="fas fa-check"></i> Everything in Basic</li>
+                        <li><i class="fas fa-check"></i> Priority AI (2× faster responses)</li>
+                        <li><i class="fas fa-check"></i> <strong>Unlimited</strong> App Forge builds</li>
+                        <li><i class="fas fa-check"></i> 4K image generation</li>
+                        <li><i class="fas fa-check"></i> Unlimited session memory</li>
+                        <li><i class="fas fa-check"></i> Multi-file code projects</li>
+                        <li><i class="fas fa-check"></i> Early access to every new feature</li>
+                        <li><i class="fas fa-check"></i> API access</li>
+                        <li><i class="fas fa-check"></i> Priority support</li>
+                        <li><i class="fas fa-check"></i> Weekly leaderboard winner reward</li>
+                    </ul>
+                    <button class="plans-cta plans-cta-unlimited" id="plansBtnUnlimited" onclick="selectPlan('unlimited')">
+                        <i class="fas fa-crown"></i> Go Unlimited
+                    </button>
+                </div>
+
+            </div><!-- /cards -->
+
+            <!-- Footer note -->
+            <div class="plans-footer">
+                <i class="fas fa-shield-alt"></i> Free plan is yours forever just for signing in &nbsp;·&nbsp;
+                Paid plans billed monthly &nbsp;·&nbsp; Cancel anytime
+                <span id="plansRateNote" style="opacity:0.5; margin-left:6px;"></span>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════
+         ADMIN PANEL MODAL
+    ════════════════════════════════════ -->
+
+    <!-- Lock screen -->
+    <div id="adminLock" class="admin-lock">
+        <div class="admin-lock-box">
+            <div class="admin-lock-icon"><i class="fas fa-shield-alt"></i></div>
+            <div class="admin-lock-title">ADMIN ACCESS</div>
+            <div class="admin-lock-sub">Enter your admin password to continue</div>
+            <input type="password" id="adminPassInput" class="admin-pass-input"
+                placeholder="Password"
+                onkeydown="if(event.key==='Enter') checkAdminPass()">
+            <div id="adminPassErr" class="admin-pass-err" style="display:none">
+                <i class="fas fa-exclamation-triangle"></i> Incorrect password
+            </div>
+            <button class="admin-pass-btn" onclick="checkAdminPass()">
+                <i class="fas fa-unlock"></i> UNLOCK
+            </button>
+            <button class="admin-pass-cancel" onclick="closeAdminPanel()">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Main panel -->
+    <div id="adminPanel" class="admin-backdrop">
+        <div class="admin-panel">
+
+            <!-- Header -->
+            <div class="admin-header">
+                <div class="admin-header-left">
+                    <div class="admin-header-icon"><i class="fas fa-shield-alt"></i></div>
+                    <div>
+                        <div class="admin-title">ADMIN PANEL</div>
+                        <div class="admin-subtitle">Full system control · Harieshwar Bodanapu</div>
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <button class="admin-save-btn" onclick="saveAdminConfig()">
+                        <i class="fas fa-save"></i> SAVE ALL
+                    </button>
+                    <button class="admin-close-btn" onclick="closeAdminPanel()"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="admin-tabs">
+                <button class="admin-tab active" onclick="switchAdminTab('identity',this)"><i class="fas fa-id-card"></i> Identity</button>
+                <button class="admin-tab" onclick="switchAdminTab('keys',this)"><i class="fas fa-key"></i> API Keys</button>
+                <button class="admin-tab" onclick="switchAdminTab('behavior',this)"><i class="fas fa-brain"></i> Behavior</button>
+                <button class="admin-tab" onclick="switchAdminTab('users',this)"><i class="fas fa-users"></i> Users</button>
+                <button class="admin-tab" onclick="switchAdminTab('stats',this)"><i class="fas fa-chart-bar"></i> Stats</button>
+                <button class="admin-tab" onclick="switchAdminTab('security',this)"><i class="fas fa-lock"></i> Security</button>
+            </div>
+
+            <!-- Body -->
+            <div class="admin-body">
+
+                <!-- ── IDENTITY TAB ── -->
+                <div class="admin-section" id="adminTab-identity">
+                    <div class="admin-section-title"><i class="fas fa-id-card"></i> AI Identity &amp; Branding</div>
+                    <div class="admin-grid">
+                        <div class="admin-field">
+                            <label class="admin-label">Bot Name</label>
+                            <input class="admin-input" id="adm-botName" placeholder="Harieshwar AI Titanium">
+                            <span class="admin-hint">Shown in header and spoken by the AI</span>
+                        </div>
+                        <div class="admin-field">
+                            <label class="admin-label">Creator Name</label>
+                            <input class="admin-input" id="adm-creator" placeholder="Harieshwar Bodanapu">
+                            <span class="admin-hint">AI will always credit this person when asked "who made you"</span>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Creator Bio</label>
+                            <input class="admin-input" id="adm-creatorBio" placeholder="a 16-year-old self-taught developer and AI engineer from India">
+                            <span class="admin-hint">Describes creator when asked</span>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Welcome Message</label>
+                            <textarea class="admin-textarea" id="adm-welcomeMsg" rows="2"
+                                placeholder="Welcome back, Harieshwar. System status: Optimal..."></textarea>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Version Tag</label>
+                            <input class="admin-input" id="adm-versionTag" placeholder="TITANIUM">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── API KEYS TAB ── -->
+                <div class="admin-section" id="adminTab-keys" style="display:none">
+                    <div class="admin-section-title"><i class="fas fa-key"></i> API Key Management</div>
+                    <div class="admin-grid">
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Gemini API Key <span class="admin-badge-live">ACTIVE</span></label>
+                            <div class="admin-key-row">
+                                <input class="admin-input admin-key-input" id="adm-geminiKey" type="password" placeholder="AIza...">
+                                <button class="admin-eye-btn" onclick="toggleKeyVis('adm-geminiKey',this)"><i class="fas fa-eye"></i></button>
+                            </div>
+                            <span class="admin-hint">Used for all text generation, file forge, app forge, and PPT</span>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">HuggingFace Token <span class="admin-badge-opt">OPTIONAL</span></label>
+                            <div class="admin-key-row">
+                                <input class="admin-input admin-key-input" id="adm-hfToken" type="password" placeholder="hf_...">
+                                <button class="admin-eye-btn" onclick="toggleKeyVis('adm-hfToken',this)"><i class="fas fa-eye"></i></button>
+                            </div>
+                            <span class="admin-hint">Enables SDXL image generation (free at huggingface.co)</span>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <div class="admin-key-status-row" id="adm-key-status">
+                                <div class="admin-status-dot active"></div>
+                                <span>Gemini API: <strong>Connected</strong></span>
+                                <button class="admin-test-btn" onclick="testApiKey()"><i class="fas fa-plug"></i> Test Connection</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── BEHAVIOR TAB ── -->
+                <div class="admin-section" id="adminTab-behavior" style="display:none">
+                    <div class="admin-section-title"><i class="fas fa-brain"></i> AI Behavior &amp; Defaults</div>
+                    <div class="admin-grid">
+                        <div class="admin-field">
+                            <label class="admin-label">Default Mode</label>
+                            <select class="admin-select" id="adm-defaultMode">
+                                <option value="God Mode">⚡ God Mode</option>
+                                <option value="Developer">💻 Developer</option>
+                                <option value="Creative">🎨 Creative</option>
+                            </select>
+                        </div>
+                        <div class="admin-field">
+                            <label class="admin-label">Default Persona</label>
+                            <select class="admin-select" id="adm-defaultPersona">
+                                <option value="Default">🤖 Default AI</option>
+                                <option value="Jarvis">🤵 Jarvis</option>
+                                <option value="Cyberpunk Hacker">🕶️ Netrunner</option>
+                                <option value="Strict Code Reviewer">🧐 Code Reviewer</option>
+                            </select>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Extra System Instructions</label>
+                            <textarea class="admin-textarea" id="adm-extraInstr" rows="4"
+                                placeholder="e.g. Always respond in a formal tone. Never discuss politics. Always end responses with a helpful tip."></textarea>
+                            <span class="admin-hint">Injected into every AI request — use for persistent behavior rules</span>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Feature Toggles</label>
+                            <div class="admin-toggles-grid">
+                                <label class="admin-toggle-item">
+                                    <input type="checkbox" id="adm-toggle-imgGen" checked>
+                                    <span class="admin-toggle-slider"></span>
+                                    <span>Image Generation</span>
+                                </label>
+                                <label class="admin-toggle-item">
+                                    <input type="checkbox" id="adm-toggle-voice" checked>
+                                    <span class="admin-toggle-slider"></span>
+                                    <span>Voice Mode</span>
+                                </label>
+                                <label class="admin-toggle-item">
+                                    <input type="checkbox" id="adm-toggle-appForge" checked>
+                                    <span class="admin-toggle-slider"></span>
+                                    <span>App Forge</span>
+                                </label>
+                                <label class="admin-toggle-item">
+                                    <input type="checkbox" id="adm-toggle-fileForge" checked>
+                                    <span class="admin-toggle-slider"></span>
+                                    <span>File Forge</span>
+                                </label>
+                                <label class="admin-toggle-item">
+                                    <input type="checkbox" id="adm-toggle-autoImg" checked>
+                                    <span class="admin-toggle-slider"></span>
+                                    <span>Auto Image in Chat</span>
+                                </label>
+                                <label class="admin-toggle-item">
+                                    <input type="checkbox" id="adm-toggle-ppt" checked>
+                                    <span class="admin-toggle-slider"></span>
+                                    <span>Presentation Builder</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── USERS TAB ── -->
+                <div class="admin-section" id="adminTab-users" style="display:none">
+                    <div class="admin-section-title"><i class="fas fa-users"></i> User Management &amp; Gift Plans</div>
+                    <div class="admin-grid">
+
+                        <!-- Admin Gift Panel -->
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label"><i class="fas fa-gift" style="color:#55efc4"></i> Gift Plan to Any User — FREE</label>
+                            <div class="adm-gift-box">
+                                <div class="adm-gift-row">
+                                    <input type="email" id="admGiftEmail" class="admin-input" placeholder="recipient@gmail.com" style="flex:1">
+                                    <select id="admGiftPlan" class="admin-select" style="width:130px;flex-shrink:0">
+                                        <option value="basic">⚡ Basic</option>
+                                        <option value="unlimited" selected>👑 Unlimited</option>
+                                        <option value="free">🔓 Free (reset)</option>
+                                    </select>
+                                    <select id="admGiftDays" class="admin-select" style="width:120px;flex-shrink:0">
+                                        <option value="7">7 days</option>
+                                        <option value="30" selected>30 days</option>
+                                        <option value="90">90 days</option>
+                                        <option value="365">1 year</option>
+                                        <option value="9999">Lifetime</option>
+                                    </select>
+                                </div>
+                                <button class="admin-save-btn" style="width:100%;justify-content:center;margin-top:8px;background:linear-gradient(135deg,#00b894,#55efc4);color:#0a1a14" onclick="adminGiftPlan()">
+                                    <i class="fas fa-paper-plane"></i> GIFT PLAN — NO CHARGE
+                                </button>
+                                <div id="admGiftStatus" class="adm-gift-status" style="display:none"></div>
+                            </div>
+                        </div>
+
+                        <!-- Leaderboard quick view -->
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label"><i class="fas fa-trophy" style="color:#fdcb6e"></i> Leaderboard — This Week's Top Users</label>
+                            <div class="adm-lb-box" id="admLbBox">
+                                <div style="color:#3a4858;font-size:0.78rem;padding:8px 0">Click refresh to load</div>
+                            </div>
+                            <button class="admin-test-btn" style="margin-top:8px;width:auto" onclick="adminLoadLb()">
+                                <i class="fas fa-sync-alt"></i> Refresh Leaderboard
+                            </button>
+                        </div>
+
+                        <!-- Override own plan -->
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Override Your Own Plan</label>
+                            <div class="admin-plan-btns">
+                                <button class="admin-plan-btn" id="adm-plan-free" onclick="adminSetPlan('free')">
+                                    <i class="fas fa-user"></i> Free
+                                </button>
+                                <button class="admin-plan-btn admin-plan-btn-basic" id="adm-plan-basic" onclick="adminSetPlan('basic')">
+                                    <i class="fas fa-bolt"></i> Basic
+                                </button>
+                                <button class="admin-plan-btn admin-plan-btn-unlim" id="adm-plan-unlimited" onclick="adminSetPlan('unlimited')">
+                                    <i class="fas fa-crown"></i> Unlimited
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Session stats -->
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Your Session Data</label>
+                            <div class="admin-stats-row">
+                                <div class="admin-stat-box">
+                                    <div class="admin-stat-num" id="adm-stat-sessions">0</div>
+                                    <div class="admin-stat-label">Saved Sessions</div>
+                                </div>
+                                <div class="admin-stat-box">
+                                    <div class="admin-stat-num" id="adm-stat-messages">0</div>
+                                    <div class="admin-stat-label">Total Messages</div>
+                                </div>
+                                <div class="admin-stat-box">
+                                    <div class="admin-stat-num" id="adm-stat-plan">Free</div>
+                                    <div class="admin-stat-label">Current Plan</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Danger Zone</label>
+                            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                                <button class="admin-danger-btn" onclick="adminClearSessions()">
+                                    <i class="fas fa-trash"></i> Clear All Sessions
+                                </button>
+                                <button class="admin-danger-btn" onclick="adminResetConfig()">
+                                    <i class="fas fa-undo"></i> Reset All Settings
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ── STATS TAB ── -->
+                <div class="admin-section" id="adminTab-stats" style="display:none">
+                    <div class="admin-section-title"><i class="fas fa-chart-bar"></i> Usage Statistics</div>
+                    <div class="admin-stats-big" id="adm-stats-big"><!-- rendered by JS --></div>
+                </div>
+
+                <!-- ── SECURITY TAB ── -->
+                <div class="admin-section" id="adminTab-security" style="display:none">
+                    <div class="admin-section-title"><i class="fas fa-lock"></i> Security &amp; Access</div>
+                    <div class="admin-grid">
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Change Admin Password</label>
+                            <input class="admin-input" id="adm-newPass" type="password" placeholder="New password">
+                            <input class="admin-input" id="adm-confirmPass" type="password" placeholder="Confirm new password" style="margin-top:8px">
+                            <button class="admin-pass-btn" style="margin-top:10px;width:auto;padding:10px 20px" onclick="changeAdminPassword()">
+                                <i class="fas fa-key"></i> Update Password
+                            </button>
+                        </div>
+                        <div class="admin-field admin-field-full">
+                            <label class="admin-label">Access Log</label>
+                            <div class="admin-log-box" id="adm-access-log"><!-- rendered by JS --></div>
+                        </div>
+                    </div>
+                </div>
+
+            </div><!-- /admin-body -->
+
+            <!-- Save toast -->
+            <div class="admin-toast" id="adminToast"><i class="fas fa-check-circle"></i> <span id="adminToastMsg">Settings saved</span></div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════ LEADERBOARD MODAL ═══════════════════ -->
+    <div id="leaderboardModal" class="lb-backdrop">
+        <div class="lb-panel">
+            <div class="lb-header">
+                <div class="lb-header-left">
+                    <div class="lb-header-icon"><i class="fas fa-trophy"></i></div>
+                    <div>
+                        <div class="lb-title">WEEKLY LEADERBOARD</div>
+                        <div class="lb-subtitle" id="lbWeekLabel">Loading…</div>
+                    </div>
+                </div>
+                <button class="lb-close" onclick="closeLeaderboard()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="lb-prize-banner">
+                <i class="fas fa-crown"></i>
+                <span><strong>#1 this week</strong> wins a free <span style="color:#fdcb6e">Unlimited Plan upgrade</span> — automatically gifted every Sunday!</span>
+            </div>
+            <div class="lb-list" id="lbList">
+                <div class="lb-loading"><i class="fas fa-spinner fa-spin"></i> Fetching rankings…</div>
+            </div>
+            <div class="lb-my-rank" id="lbMyRank" style="display:none">
+                <div class="lb-my-rank-inner">
+                    <span id="lbMyRankPos">—</span>
+                    <img id="lbMyAvatar" src="" class="lb-my-avatar">
+                    <span id="lbMyName">You</span>
+                    <span class="lb-my-msgs" id="lbMyMsgs">0 messages</span>
+                </div>
+            </div>
+            <div class="lb-footer">
+                <i class="fas fa-sync-alt"></i> Resets every Sunday midnight &nbsp;·&nbsp; Based on messages sent this week
+                <button class="lb-refresh-btn" onclick="loadLeaderboard()"><i class="fas fa-redo"></i> Refresh</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════ GIFT PLAN MODAL ═══════════════════ -->
+    <div id="giftModal" class="gift-backdrop">
+        <div class="gift-panel">
+            <div class="gift-header">
+                <div class="gift-header-left">
+                    <div class="gift-header-icon"><i class="fas fa-gift"></i></div>
+                    <div>
+                        <div class="gift-title">GIFT A PLAN</div>
+                        <div class="gift-subtitle">Upgrade anyone instantly via their email</div>
+                    </div>
+                </div>
+                <button class="gift-close" onclick="closeGiftModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="gift-body">
+                <div class="gift-field">
+                    <label class="gift-label"><i class="fas fa-envelope"></i> Recipient Email (Google account)</label>
+                    <input type="email" id="giftEmail" class="gift-input" placeholder="friend@gmail.com">
+                </div>
+                <div class="gift-field">
+                    <label class="gift-label"><i class="fas fa-crown"></i> Plan to Gift</label>
+                    <div class="gift-plan-grid">
+                        <button class="gift-plan-card active" data-plan="basic" onclick="selectGiftPlan(this,'basic')">
+                            <div class="gift-plan-icon" style="color:#74b9ff"><i class="fas fa-bolt"></i></div>
+                            <div class="gift-plan-name">Basic</div>
+                            <div class="gift-plan-desc">Priority + 50 builds/day</div>
+                        </button>
+                        <button class="gift-plan-card" data-plan="unlimited" onclick="selectGiftPlan(this,'unlimited')">
+                            <div class="gift-plan-icon" style="color:#fdcb6e"><i class="fas fa-crown"></i></div>
+                            <div class="gift-plan-name">Unlimited</div>
+                            <div class="gift-plan-desc">Zero limits · All features</div>
+                        </button>
+                    </div>
+                </div>
+                <div class="gift-field">
+                    <label class="gift-label"><i class="fas fa-calendar-alt"></i> Duration</label>
+                    <select id="giftDuration" class="gift-select">
+                        <option value="7">7 days</option>
+                        <option value="30" selected>30 days</option>
+                        <option value="90">90 days</option>
+                        <option value="365">1 year</option>
+                        <option value="9999">Lifetime</option>
+                    </select>
+                </div>
+                <div class="gift-field">
+                    <label class="gift-label"><i class="fas fa-comment-alt"></i> Personal Message <span style="opacity:0.4;font-weight:400">(optional)</span></label>
+                    <textarea id="giftMessage" class="gift-textarea" rows="2" placeholder="Enjoy the upgrade! 🚀"></textarea>
+                </div>
+                <div id="giftStatus" class="gift-status" style="display:none"></div>
+                <button class="gift-send-btn" id="giftSendBtn" onclick="sendGift()">
+                    <i class="fas fa-paper-plane"></i> SEND GIFT
+                </button>
+                <p class="gift-hint">The recipient will see their new plan next time they open the app.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ PROFILE MODAL ═══════════════ -->
+    <div id="profileModal" class="prof-backdrop">
+        <div class="prof-panel">
+            <div class="prof-header">
+                <div class="prof-header-left">
+                    <div class="prof-avatar-wrap">
+                        <img id="profAvatar" src="" class="prof-avatar-img" alt="">
+                        <label class="prof-avatar-edit" title="Change display name">
+                            <i class="fas fa-pen"></i>
+                        </label>
+                    </div>
+                    <div>
+                        <div class="prof-name" id="profNameDisplay">—</div>
+                        <div class="prof-email" id="profEmailDisplay">—</div>
+                        <div class="prof-plan-pill" id="profPlanPill">Free</div>
+                    </div>
+                </div>
+                <button class="prof-close" onclick="closeProfileModal()"><i class="fas fa-times"></i></button>
+            </div>
+
+            <!-- Edit name -->
+            <div class="prof-section">
+                <div class="prof-section-title"><i class="fas fa-pen"></i> Display Name</div>
+                <div class="prof-edit-row">
+                    <input type="text" id="profNameInput" class="prof-input" placeholder="Your display name">
+                    <button class="prof-save-btn" onclick="saveProfileName()"><i class="fas fa-check"></i> Save</button>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="prof-section">
+                <div class="prof-section-title"><i class="fas fa-chart-bar"></i> Your Stats</div>
+                <div class="prof-stats-grid" id="profStatsGrid">
+                    <div class="prof-stat"><div class="prof-stat-num" id="profStatTotal">—</div><div class="prof-stat-label">Total Messages</div></div>
+                    <div class="prof-stat"><div class="prof-stat-num" id="profStatWeek">—</div><div class="prof-stat-label">This Week</div></div>
+                    <div class="prof-stat"><div class="prof-stat-num" id="profStatRank">—</div><div class="prof-stat-label">Weekly Rank</div></div>
+                    <div class="prof-stat"><div class="prof-stat-num" id="profStatSessions">—</div><div class="prof-stat-label">Sessions</div></div>
+                </div>
+            </div>
+
+            <!-- Theme preference -->
+            <div class="prof-section">
+                <div class="prof-section-title"><i class="fas fa-palette"></i> Theme Preference</div>
+                <div class="prof-theme-row">
+                    <button class="prof-theme-btn" id="profThemeDark" onclick="setUserTheme('dark')">
+                        <i class="fas fa-moon"></i> Dark
+                    </button>
+                    <button class="prof-theme-btn" id="profThemeLight" onclick="setUserTheme('light')">
+                        <i class="fas fa-sun"></i> Light
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat history -->
+            <div class="prof-section prof-section-history">
+                <div class="prof-section-title"><i class="fas fa-history"></i> Recent Sessions</div>
+                <div class="prof-history-list" id="profHistoryList">
+                    <div class="prof-loading"><i class="fas fa-spinner fa-spin"></i> Loading…</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ SHARE CHAT MODAL ═══════════════ -->
+    <div id="shareModal" class="share-backdrop">
+        <div class="share-panel">
+            <div class="share-header">
+                <div class="share-header-left">
+                    <div class="share-icon"><i class="fas fa-share-alt"></i></div>
+                    <div>
+                        <div class="share-title">SHARE THIS CHAT</div>
+                        <div class="share-subtitle">Anyone with the link can read it</div>
+                    </div>
+                </div>
+                <button class="share-close" onclick="closeShareModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="share-body">
+                <div id="shareGenerating" class="share-generating">
+                    <i class="fas fa-spinner fa-spin"></i> Generating shareable link…
+                </div>
+                <div id="shareResult" style="display:none">
+                    <div class="share-label">Shareable Link</div>
+                    <div class="share-link-row">
+                        <input type="text" id="shareLinkInput" class="share-link-input" readonly>
+                        <button class="share-copy-btn" onclick="copyShareLink()">
+                            <i class="fas fa-copy"></i> Copy
+                        </button>
+                    </div>
+                    <div class="share-actions">
+                        <a id="shareWhatsApp" href="" target="_blank" class="share-social-btn share-wa">
+                            <i class="fab fa-whatsapp"></i> WhatsApp
+                        </a>
+                        <a id="shareTwitter" href="" target="_blank" class="share-social-btn share-tw">
+                            <i class="fab fa-twitter"></i> Twitter
+                        </a>
+                        <button class="share-social-btn share-native" onclick="nativeShare()">
+                            <i class="fas fa-share"></i> Share
+                        </button>
+                    </div>
+                    <div class="share-expires">
+                        <i class="fas fa-clock"></i> Link expires in 7 days
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <!-- ═══════════════ CANVAS / ARTIFACT PANEL ═══════════════ -->
+    <div id="canvasPanel" class="canvas-panel">
+        <div class="canvas-topbar">
+            <div class="canvas-title-row">
+                <div class="canvas-title"><i class="fas fa-cube"></i> CANVAS</div>
+                <div class="canvas-tab-row">
+                    <button class="canvas-view-tab active" id="canvasEditorTab" onclick="switchCanvasTab('editor')"><i class="fas fa-code"></i> Code</button>
+                    <button class="canvas-view-tab" id="canvasPreviewTab" onclick="switchCanvasTab('preview')"><i class="fas fa-eye"></i> Preview</button>
+                </div>
+                <button class="canvas-tb-btn canvas-close" onclick="closeCanvas()" style="margin-left:auto"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="canvas-toolbar-row">
+                <button class="canvas-tb-btn" onclick="canvasFormat('bold')" title="Bold"><b>B</b></button>
+                <button class="canvas-tb-btn" onclick="canvasFormat('italic')" title="Italic"><i>I</i></button>
+                <button class="canvas-tb-btn" onclick="canvasFormat('code')" title="Inline code">&lt;/&gt;</button>
+                <button class="canvas-tb-btn" onclick="canvasFormat('h1')" title="H1">H1</button>
+                <button class="canvas-tb-btn" onclick="canvasFormat('h2')" title="H2">H2</button>
+                <button class="canvas-tb-btn" onclick="canvasFormat('bullet')" title="Bullet">•</button>
+                <button class="canvas-tb-btn" onclick="canvasFormat('codeblock')" title="Code block">```</button>
+                <span style="flex:1"></span>
+                <button class="canvas-tb-btn" onclick="copyCanvas()" title="Copy all"><i class="fas fa-copy"></i></button>
+                <button class="canvas-tb-btn canvas-dl" onclick="downloadCanvas()" title="Download"><i class="fas fa-download"></i></button>
+            </div>
+        </div>
+        <div id="canvasEditorWrap" style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-height:0">
+            <textarea id="canvasEditor" class="canvas-editor" placeholder="AI output appears here — edit freely, then use the refine bar below…" spellcheck="true"></textarea>
+        </div>
+        <div id="canvasPreview" class="canvas-preview" style="display:none"></div>
+        <div class="canvas-footer">
+            <span class="canvas-refine-hint"><i class="fas fa-magic"></i></span>
+            <input id="canvasRefineInput" class="canvas-refine-input"
+                placeholder="Select text then: 'make shorter' · 'add example' · 'fix bug' · 'translate to Python'"
+                onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();refineCanvas()}">
+            <button class="canvas-refine-btn" onclick="refineCanvas()">Refine</button>
+        </div>
+    </div>
+    <div id="canvasOverlay" class="canvas-overlay" onclick="closeCanvas()"></div>
+    <!-- ═══════════════ MEMORY MODAL ═══════════════ -->
+    <div id="memoryModal" class="feat-backdrop">
+        <div class="feat-panel">
+            <div class="feat-header" style="border-color:rgba(162,155,254,0.2)">
+                <div class="feat-header-left">
+                    <div class="feat-icon" style="background:linear-gradient(135deg,#6c3483,#a29bfe)"><i class="fas fa-brain"></i></div>
+                    <div><div class="feat-title">AI MEMORY</div><div class="feat-subtitle">Facts injected into every conversation</div></div>
+                </div>
+                <button class="feat-close" onclick="closeMemoryModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="feat-body">
+                <div class="mem-add-row">
+                    <input id="memInput" class="feat-input" placeholder="e.g. I'm 12 years old, I prefer Python, I'm from India…"
+                        onkeydown="if(event.key==='Enter')addMemory()">
+                    <button class="feat-action-btn" onclick="addMemory()"><i class="fas fa-plus"></i> Add</button>
+                </div>
+                <div class="mem-list" id="memList"></div>
+                <div class="mem-count" id="memCount"></div>
+                <button class="feat-clear-btn" onclick="clearAllMemory()"><i class="fas fa-trash"></i> Clear All Memory</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ PERSONAS MODAL ═══════════════ -->
+    <div id="personasModal" class="feat-backdrop">
+        <div class="feat-panel feat-panel-wide">
+            <div class="feat-header" style="border-color:rgba(253,203,110,0.2)">
+                <div class="feat-header-left">
+                    <div class="feat-icon" style="background:linear-gradient(135deg,#f9ca24,#f0932b)"><i class="fas fa-theater-masks"></i></div>
+                    <div><div class="feat-title">PERSONAS MARKETPLACE</div><div class="feat-subtitle">Switch AI personality instantly</div></div>
+                </div>
+                <button class="feat-close" onclick="closePersonasModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="feat-body">
+                <div class="personas-active-bar" id="personasActiveBar" style="display:none"></div>
+                <div class="personas-grid" id="personasGrid"></div>
+                <div class="personas-custom">
+                    <div class="feat-subtitle" style="margin-bottom:8px;color:#636e72;font-size:0.75rem">✏️ CREATE CUSTOM PERSONA</div>
+                    <div class="mem-add-row">
+                        <input id="personaNameInput" class="feat-input" placeholder="Persona name…" style="width:140px;flex-shrink:0">
+                        <input id="personaPromptInput" class="feat-input" placeholder="Behavior description… (e.g. Respond only in haiku)">
+                        <button class="feat-action-btn" onclick="saveCustomPersona()"><i class="fas fa-save"></i> Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ COMPARE MODAL ═══════════════ -->
+    <div id="compareModal" class="feat-backdrop">
+        <div class="feat-panel feat-panel-wide" style="max-width:820px">
+            <div class="feat-header" style="border-color:rgba(0,206,201,0.2)">
+                <div class="feat-header-left">
+                    <div class="feat-icon" style="background:linear-gradient(135deg,#0984e3,#00cec9)"><i class="fas fa-balance-scale"></i></div>
+                    <div><div class="feat-title">MODEL COMPARE</div><div class="feat-subtitle">Same prompt, two models, side by side</div></div>
+                </div>
+                <button class="feat-close" onclick="closeCompareModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="feat-body">
+                <div class="mem-add-row">
+                    <input id="comparePrompt" class="feat-input" placeholder="Enter your prompt to compare…"
+                        onkeydown="if(event.key==='Enter')runCompare()">
+                    <button class="feat-action-btn" id="compareRunBtn" onclick="runCompare()"><i class="fas fa-play"></i> Compare</button>
+                </div>
+                <div class="compare-grid" id="compareGrid">
+                    <div class="compare-col">
+                        <div class="compare-col-header"><span>⚡ Gemini 2.5 Flash</span><span id="cmp1Time" class="compare-time"></span></div>
+                        <div class="compare-output" id="cmp1Output"><span class="compare-placeholder">Response appears here…</span></div>
+                        <button class="compare-use-btn" id="cmp1UseBtn" style="display:none" onclick="useCompareResult(1)"><i class="fas fa-arrow-right"></i> Use This</button>
+                    </div>
+                    <div class="compare-col">
+                        <div class="compare-col-header"><span>🔥 Gemini 2.0 Flash</span><span id="cmp2Time" class="compare-time"></span></div>
+                        <div class="compare-output" id="cmp2Output"><span class="compare-placeholder">Response appears here…</span></div>
+                        <button class="compare-use-btn" id="cmp2UseBtn" style="display:none" onclick="useCompareResult(2)"><i class="fas fa-arrow-right"></i> Use This</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ REMIND MODAL ═══════════════ -->
+    <div id="remindModal" class="feat-backdrop">
+        <div class="feat-panel" style="max-width:400px">
+            <div class="feat-header" style="border-color:rgba(85,239,196,0.2)">
+                <div class="feat-header-left">
+                    <div class="feat-icon" style="background:linear-gradient(135deg,#00b894,#55efc4)"><i class="fas fa-bell"></i></div>
+                    <div><div class="feat-title">SET REMINDER</div><div class="feat-subtitle">Fires into chat + browser notification</div></div>
+                </div>
+                <button class="feat-close" onclick="closeRemindModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="feat-body">
+                <div class="feat-field"><label class="feat-label">MESSAGE</label>
+                    <input id="remindMsg" class="feat-input" placeholder="What should I remind you about?"></div>
+                <div class="feat-field"><label class="feat-label">WHEN</label>
+                    <input id="remindWhen" class="feat-input" placeholder="in 30 minutes · in 2 hours · tomorrow 9am"></div>
+                <button class="feat-action-btn" style="width:100%;justify-content:center;padding:12px" onclick="setReminder()">
+                    <i class="fas fa-bell"></i> Set Reminder
+                </button>
+                <div class="remind-list" id="remindList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ PROMPTS MODAL ═══════════════ -->
+    <div id="promptsModal" class="feat-backdrop">
+        <div class="feat-panel feat-panel-wide">
+            <div class="feat-header" style="border-color:rgba(116,185,255,0.2)">
+                <div class="feat-header-left">
+                    <div class="feat-icon" style="background:linear-gradient(135deg,#0984e3,#74b9ff)"><i class="fas fa-book-open"></i></div>
+                    <div><div class="feat-title">PROMPT LIBRARY</div><div class="feat-subtitle">Ready-to-use prompts · click to use instantly</div></div>
+                </div>
+                <button class="feat-close" onclick="closePromptsModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="feat-body">
+                <div class="prompts-filter-row" id="promptsFilterRow"></div>
+                <div class="prompts-grid" id="promptsGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ CHALLENGE MODAL ═══════════════ -->
+    <div id="challengeModal" class="feat-backdrop">
+        <div class="feat-panel feat-panel-wide">
+            <div class="feat-header" style="border-color:rgba(253,203,110,0.25)">
+                <div class="feat-header-left">
+                    <div class="feat-icon" style="background:linear-gradient(135deg,#f9ca24,#f0932b)"><i class="fas fa-trophy"></i></div>
+                    <div><div class="feat-title">WEEKLY CHALLENGE</div><div class="feat-subtitle" id="challengeWeekLabel">Loading…</div></div>
+                </div>
+                <button class="feat-close" onclick="closeChallengeModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="feat-body">
+                <div class="challenge-card" id="challengeCard"></div>
+                <div class="challenge-submit" id="challengeSubmit" style="display:none">
+                    <label class="feat-label">YOUR ENTRY</label>
+                    <textarea id="challengeEntry" class="feat-input" rows="5" placeholder="Write your challenge response here…" style="resize:vertical"></textarea>
+                    <button class="feat-action-btn" style="width:100%;justify-content:center;padding:12px;margin-top:8px" onclick="submitChallenge()">
+                        <i class="fas fa-paper-plane"></i> Submit Entry
+                    </button>
+                </div>
+                <div class="challenge-entries-title">COMMUNITY ENTRIES</div>
+                <div class="challenge-entries-list" id="challengeEntriesList">
+                    <div class="compare-placeholder" style="padding:20px;text-align:center;color:#3a4858">Loading entries…</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';</script>
+
+    <!-- FILE GENERATION LIBRARIES -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+    
+    <script src="script.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';</script>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+
+    <script src="script.js"></script>
+
+    <script src="fixes.js"></script>
+    
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker registered successfully!', reg))
+                    .catch(err => console.error('Service Worker registration failed:', err));
+            });
+        }
+    </script>
+</body>
+</html>
